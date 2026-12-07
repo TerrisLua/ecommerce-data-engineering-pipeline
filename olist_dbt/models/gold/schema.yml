@@ -1,0 +1,143 @@
+version: 2
+
+models:
+  - name: dim_customers
+    description: "Customer dimension with one row per customer ID."
+
+    columns:
+      - name: customer_key
+        description: "Primary key of the customer dimension."
+        data_tests:
+          - unique
+          - not_null
+
+      - name: customer_unique_id
+        data_tests:
+          - not_null
+
+      - name: customer_state
+        data_tests:
+          - not_null
+
+  - name: dim_products
+    description: "Product dimension with English categories and data quality indicators."
+
+    columns:
+      - name: product_key
+        description: "Primary key of the product dimension."
+        data_tests:
+          - unique
+          - not_null
+
+      - name: product_category_name_english
+        data_tests:
+          - not_null
+
+      - name: dq_has_issue
+        data_tests:
+          - not_null
+
+
+  - name: dim_date
+    description: "Calendar dimension covering the historical order purchase period."
+
+    columns:
+      - name: date_key
+        description: "Primary key of the date dimension."
+        data_tests:
+          - unique
+          - not_null
+
+      - name: year
+        data_tests:
+          - not_null
+
+      - name: month
+        data_tests:
+          - not_null
+
+      - name: year_month
+        data_tests:
+          - not_null
+
+
+  - name: fct_orders
+    description: "Order fact table with one row per order."
+
+    columns:
+      - name: order_id
+        data_tests:
+          - unique
+          - not_null
+
+      - name: customer_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_customers')
+                field: customer_key
+
+      - name: date_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+
+      - name: order_status
+        data_tests:
+          - not_null
+
+  - name: fct_order_items
+    description: "Sales fact table with one row per order item."
+
+    columns:
+      - name: order_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('fct_orders')
+                field: order_id
+
+      - name: order_item_id
+        data_tests:
+          - not_null
+
+      - name: customer_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_customers')
+                field: customer_key
+
+      - name: product_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_products')
+                field: product_key
+
+      - name: date_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+
+      - name: price
+        data_tests:
+          - not_null
+
+      - name: freight_value
+        data_tests:
+          - not_null
+
+      - name: merchandise_sales
+        data_tests:
+          - not_null

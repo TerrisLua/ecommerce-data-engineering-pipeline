@@ -1,0 +1,23 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Credentials
+.env
+.env.*
+profiles.yml
+
+# Logs
+*.log
+logs/
+
+# Raw data
+data/raw/
+
+# dbt
+target/
+dbt_packages/
+dbt_internal_packages/
+.user.yml
