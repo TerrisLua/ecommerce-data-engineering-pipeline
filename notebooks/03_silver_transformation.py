@@ -23,14 +23,31 @@ if not logger.handlers:
 
 # COMMAND ----------
 
+import sys
+import os
+from pyspark.sql import functions as F
+
+REPO_PATH = os.path.join(
+    os.getcwd(),
+    "ecommerce-data-engineering-pipeline"
+)
+
+sys.path.insert(0, REPO_PATH)
+
+from src.silver import (
+    standardise_customer_id,
+    flag_missing_delivery_date,
+    flag_delivery_before_carrier
+)
+
+# COMMAND ----------
+
 def transform_customers(df):
+
+    df = standardise_customer_id(df)
 
     return (
         df
-        .withColumn(
-            "customer_id",
-            F.lower(F.trim("customer_id"))
-        )
         .withColumn(
             "customer_unique_id",
             F.lower(F.trim("customer_unique_id"))
@@ -68,28 +85,19 @@ def transform_orders(df):
     df = (
         df
         .withColumn("order_id", F.lower(F.trim("order_id")))
-        .withColumn("customer_id", F.lower(F.trim("customer_id")))
         .withColumn("order_status", F.lower(F.trim("order_status")))
     )
+
+    df = standardise_customer_id(df)
 
     for column in timestamp_columns:
         df = df.withColumn(column, F.to_timestamp(column))
 
+    df = flag_missing_delivery_date(df)
+    df = flag_delivery_before_carrier(df)
+
     df = (
         df
-        .withColumn(
-            "dq_missing_delivery_date",
-            (F.col("order_status") == "delivered") &
-            F.col("order_delivered_customer_date").isNull()
-        )
-        .withColumn(
-            "dq_delivery_before_carrier",
-            F.coalesce(
-                F.col("order_delivered_customer_date") <
-                F.col("order_delivered_carrier_date"),
-                F.lit(False)
-            )
-        )
         .withColumn(
             "dq_carrier_before_purchase",
             F.coalesce(

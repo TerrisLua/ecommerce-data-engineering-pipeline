@@ -1,4 +1,18 @@
 # Databricks notebook source
+import sys
+import os
+
+REPO_PATH = os.path.join(
+    os.getcwd(),
+    "ecommerce-data-engineering-pipeline"
+)
+
+sys.path.insert(0, REPO_PATH)
+
+from src.bronze import validate_row_count
+
+# COMMAND ----------
+
 import logging
 import time
 import uuid
@@ -100,11 +114,7 @@ def validate_bronze_dataset(table_name, filename):
         f"workspace.bronze.{table_name}"
     ).count()
 
-    if source_count != bronze_count:
-        raise ValueError(
-            f"Row count mismatch: "
-            f"source={source_count}, bronze={bronze_count}"
-        )
+    validate_row_count(source_count, bronze_count)
 
     logger.info(
         f"{table_name}: Validation passed | "
