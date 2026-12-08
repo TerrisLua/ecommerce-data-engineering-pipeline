@@ -27,12 +27,14 @@ import sys
 import os
 from pyspark.sql import functions as F
 
-REPO_PATH = os.path.join(
-    os.getcwd(),
-    "ecommerce-data-engineering-pipeline"
-)
+from pathlib import Path
 
-sys.path.insert(0, REPO_PATH)
+REPO_PATH = Path.cwd()
+
+if not (REPO_PATH / "src").is_dir():
+    REPO_PATH = REPO_PATH.parent
+
+sys.path.insert(0, str(REPO_PATH))
 
 from src.silver import (
     standardise_customer_id,
