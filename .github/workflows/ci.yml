@@ -84,3 +84,80 @@ jobs:
           DATABRICKS_HTTP_PATH: ${{ secrets.DATABRICKS_HTTP_PATH }}
           DBT_ENV_SECRET_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
         run: dbt test
+
+
+  deploy-databricks:
+      needs: [python-tests, dbt-tests]
+
+      if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+      runs-on: ubuntu-latest
+
+      concurrency:
+        group: olist-deployment
+        cancel-in-progress: false
+
+      env:
+        DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+        DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_JOB_TOKEN }}
+        DATABRICKS_JOB_ID: ${{ secrets.DATABRICKS_JOB_ID }}
+
+      steps:
+        - name: Deploy tested Git commit
+          run: |
+            curl --fail-with-body --silent --show-error \
+              -X POST "https://${DATABRICKS_HOST}/api/2.2/jobs/update" \
+              -H "Authorization: Bearer ${DATABRICKS_TOKEN}" \
+              -H "Content-Type: application/json" \
+              -d "{
+                \"job_id\": ${DATABRICKS_JOB_ID},
+                \"new_settings\": {
+                  \"git_source\": {
+                    \"git_url\": \"https://github.com/TerrisLua/ecommerce-data-engineering-pipeline.git\",
+                    \"git_provider\": \"gitHub\",
+                    \"git_commit\": \"${GITHUB_SHA}\"
+                  }
+                }
+              }"
+
+        - name: Trigger Databricks pipeline
+          run: |
+            RESPONSE=$(curl --fail-with-body --silent --show-error \
+              -X POST "https://${DATABRICKS_HOST}/api/2.2/jobs/run-now" \
+              -H "Authorization: Bearer ${DATABRICKS_TOKEN}" \
+              -H "Content-Type: application/json" \
+              -d "{\"job_id\": ${DATABRICKS_JOB_ID}}")
+
+            echo "$RESPONSE"
+
+            RUN_ID=$(echo "$RESPONSE" | jq -er '.run_id')
+
+            echo "Databricks run ID: $RUN_ID"
+
+            for attempt in {1..60}; do
+
+              STATUS=$(curl --fail-with-body --silent --show-error \
+                -H "Authorization: Bearer ${DATABRICKS_TOKEN}" \
+                "https://${DATABRICKS_HOST}/api/2.2/jobs/runs/get?run_id=${RUN_ID}")
+
+              LIFE_CYCLE=$(echo "$STATUS" | jq -r '.state.life_cycle_state')
+              RESULT=$(echo "$STATUS" | jq -r '.state.result_state')
+
+              echo "Status: $LIFE_CYCLE | Result: $RESULT"
+
+              case "$LIFE_CYCLE" in
+                TERMINATED|SKIPPED|INTERNAL_ERROR)
+                  if [ "$RESULT" = "SUCCESS" ]; then
+                    exit 0
+                  else
+                    exit 1
+                  fi
+                  ;;
+              esac
+
+              sleep 15
+
+            done
+
+            echo "Pipeline monitoring timed out"
+            exit 1        
